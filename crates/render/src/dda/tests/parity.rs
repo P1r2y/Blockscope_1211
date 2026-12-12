@@ -88,10 +88,46 @@ fn grazing_cube_coverage_matches_cpu_and_independent_rays() {
         precision: crate::RenderPrecision::Exact,
         ..options()
     };
+    assert_coverage(&s, &o, &[(31, 16, [117, 117, 117, 255])]);
+}
+
+#[test]
+fn near_parallel_stone_edge_matches_cpu_and_independent_rays() {
+    let s = scene(vec![region(
+        "stone",
+        [0; 3],
+        [3, 2, 1],
+        &["minecraft:stone"],
+        &[0; 6],
+    )]);
+    let o = RenderOptions {
+        width: 65,
+        height: 64,
+        supersample: 1,
+        padding: 16.,
+        yaw: 90.,
+        elevation: 0.,
+        precision: crate::RenderPrecision::Exact,
+        ..options()
+    };
+    // The final column touches the slab. Adjacent samples must stay transparent.
+    assert_coverage(
+        &s,
+        &o,
+        &[
+            (40, 16, [70, 70, 70, 255]),
+            (41, 16, [0; 4]),
+            (40, 15, [0; 4]),
+            (40, 48, [0; 4]),
+        ],
+    );
+}
+
+fn assert_coverage(s: &Scene, o: &RenderOptions, witnesses: &[(u32, u32, [u8; 4])]) {
     let catalog = ColorBlockCatalog::default();
-    let mesh = build_mesh(&s, &catalog, &MeshLimits::default()).unwrap();
-    let cpu = crate::render_mesh(&s, &mesh, &o).unwrap();
-    let r = DdaRenderer::new(&s, &catalog, None, &o, DdaLimits::default()).unwrap();
+    let mesh = build_mesh(s, &catalog, &MeshLimits::default()).unwrap();
+    let cpu = crate::render_mesh(s, &mesh, o).unwrap();
+    let r = DdaRenderer::new(s, &catalog, None, o, DdaLimits::default()).unwrap();
     let budget = Mutex::new(r.budget.clone());
     let mut worker = Worker::new(&r, &budget).unwrap();
     let mut mismatches = Vec::new();
@@ -99,17 +135,13 @@ fn grazing_cube_coverage_matches_cpu_and_independent_rays() {
         for x in 0..o.width {
             let i = 4 * (y * o.width + x) as usize;
             let raster = &cpu.rgba[i..i + 4];
-            let hits = trace(&mesh, &r.camera, &o, None, x, y);
+            let hits = trace(&mesh, &r.camera, o, None, x, y);
             let expected = compose(&hits, [0.; 4]);
             let actual = worker.sample(&r, x, y, &budget).unwrap();
-            // Test the entire silhouette, including rays just outside the cube.
+            // Test the entire silhouette, including rays just outside the scene.
             assert_eq!(raster[3], expected[3], "references disagree at {x},{y}");
             if actual[3] != expected[3] {
                 mismatches.push((x, y));
-            }
-            if (x, y) == (31, 16) {
-                assert_eq!(expected, [117, 117, 117, 255]);
-                assert_eq!(raster, expected);
             }
         }
     }
@@ -118,10 +150,17 @@ fn grazing_cube_coverage_matches_cpu_and_independent_rays() {
         0,
         "DDA coverage differs at {mismatches:?}"
     );
-    assert_eq!(
-        worker.sample(&r, 31, 16, &budget).unwrap(),
-        [117, 117, 117, 255]
-    );
+    for &(x, y, rgba) in witnesses {
+        let i = 4 * (y * o.width + x) as usize;
+        let hits = trace(&mesh, &r.camera, o, None, x, y);
+        assert_eq!(&cpu.rgba[i..i + 4], rgba, "CPU at {x},{y}");
+        assert_eq!(compose(&hits, [0.; 4]), rgba, "reference at {x},{y}");
+        assert_eq!(
+            worker.sample(&r, x, y, &budget).unwrap(),
+            rgba,
+            "DDA at {x},{y}"
+        );
+    }
 }
 
 #[test]

@@ -35,6 +35,10 @@ or crosses an edge, it tests adjacent owners before advancing. When slab
 intersections round a tangent in opposite directions, the walker rechecks
 the entry point against the closed bounds using the same coordinate-scaled
 tolerance as cell traversal. A grazing interval gets a single boundary visit.
+When the origin lies on a grid plane within that tolerance and the normalized
+direction has only roundoff along its normal, clipping and stepping both treat
+the ray as parallel to the plane. A ray starting away from the plane retains
+its slope so that it can still enter a distant section.
 
 The overhang builder frees the per-section span buffer before reserving
 additional sections. A separate allocation test measures the construction
