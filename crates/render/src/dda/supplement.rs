@@ -3,6 +3,7 @@ use super::{
     budget::Budget,
     hit::{Order, Sample},
 };
+use crate::rasterizer::{quad_bounds, quad_misses_sample_grid};
 use crate::{Camera, RenderOptions};
 use blockscope_mesh::{MeshError, MeshPage, Quad};
 
@@ -32,14 +33,9 @@ impl Supplement {
         let count = columns
             .checked_mul(h.div_ceil(tile_size))
             .ok_or_else(super::budget::limit)?;
-        let mut bins = Vec::new();
-        if !pages.is_empty() {
-            budget.reserve(&mut bins, count)?;
-            bins.resize_with(count, Vec::new);
-        }
         let mut out = Self {
             surfaces: vec![],
-            bins,
+            bins: vec![],
             columns,
             tile_size,
         };
@@ -62,21 +58,23 @@ impl Supplement {
                     continue;
                 }
                 let projected = world.map(|p| camera.project(p));
-                let mut lo = [f64::INFINITY; 2];
-                let mut hi = [f64::NEG_INFINITY; 2];
-                for p in projected {
-                    for a in 0..2 {
-                        lo[a] = lo[a].min(p[a]);
-                        hi[a] = hi[a].max(p[a]);
-                    }
-                }
-                if hi[0] < 0.0 || hi[1] < 0.0 || lo[0] >= w as f64 || lo[1] >= h as f64 {
+                let bbox @ [xmin, ymin, xmax, ymax] = quad_bounds(&projected);
+                if xmax < 0.
+                    || ymax < 0.
+                    || xmin >= w as f64
+                    || ymin >= h as f64
+                    || quad_misses_sample_grid(&projected, bbox, tile_size)
+                {
                     continue;
                 }
-                let x0 = lo[0].floor().max(0.0) as usize / tile_size;
-                let x1 = (hi[0].ceil().max(0.0) as usize).min(w - 1) / tile_size;
-                let y0 = lo[1].floor().max(0.0) as usize / tile_size;
-                let y1 = (hi[1].ceil().max(0.0) as usize).min(h - 1) / tile_size;
+                if out.bins.is_empty() {
+                    budget.reserve(&mut out.bins, count)?;
+                    out.bins.resize_with(count, Vec::new);
+                }
+                let x0 = xmin.floor().max(0.0) as usize / tile_size;
+                let x1 = (xmax.ceil().max(0.0) as usize).min(w - 1) / tile_size;
+                let y0 = ymin.floor().max(0.0) as usize / tile_size;
+                let y1 = (ymax.ceil().max(0.0) as usize).min(h - 1) / tile_size;
                 let index = out.surfaces.len();
                 let order: Order = ([i32::MAX; 3], pi as u32, 0, qi, 0);
                 budget.push(
@@ -159,6 +157,53 @@ mod tests {
         ));
         p
     }
+    #[test]
+    fn subpixel_supplements_need_no_bins_but_a_supersampled_edge_still_hits() {
+        for width in [64, 512] {
+            let bounds = blockscope_scene::Bounds {
+                min: [0; 3],
+                max_exclusive: [i64::from(width) * 4, i64::from(width) * 4, 1],
+            };
+            let mut o = RenderOptions {
+                width,
+                height: width,
+                padding: 0.,
+                supersample: 1,
+                yaw: 0.,
+                elevation: 0.,
+                backend: RenderBackend::Cpu,
+                ..Default::default()
+            };
+            let pages = [page(1., 255)];
+            // The face spans [0, 0.25] from the bottom-left corner, between samples.
+            let camera = Camera::new(&bounds, &o).unwrap();
+            let mut zero = Budget::new(Some(0));
+            let _ = Supplement::new(&pages, &camera, &o, &mut zero).unwrap();
+            assert_eq!(zero.peak(), 0);
+
+            // With double sampling its far corner is exactly a sample center.
+            o.supersample = 2;
+            let camera = Camera::new(&bounds, &o).unwrap();
+            let geometry = Supplement::new(&pages, &camera, &o, &mut Budget::new(None)).unwrap();
+            let y = o.internal_height() - 1;
+            let sample = Sample {
+                camera: &camera,
+                options: &o,
+                textures: None,
+                xy: [0.5, f64::from(y) + 0.5],
+            };
+            let mut hits = Vec::new();
+            geometry
+                .hits(&sample, 0, y, |hit| {
+                    hits.push(hit);
+                    Ok(())
+                })
+                .unwrap();
+            assert_eq!(hits.len(), 1);
+            assert!(hits[0].opaque);
+        }
+    }
+
     #[test]
     fn supplemental_faces_share_block_occlusion_and_transparency() {
         let scene = Scene::new(

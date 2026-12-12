@@ -42,6 +42,7 @@ pub use policy::{
 
 use bin::{bin_quads, bin_triangles, effective_tile_size, tile_jobs, worker_count};
 pub(crate) use downsample::downsample;
+pub(crate) use geometry::{quad_bounds, quad_misses_sample_grid};
 use gpu::{GpuFailure, try_render as try_gpu_render};
 use project::{QuadRender, QuadTable, Triangle, project_mesh_pages};
 use stream::chunk_ranges;
