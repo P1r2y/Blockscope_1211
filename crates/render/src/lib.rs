@@ -4,6 +4,7 @@ mod backend;
 pub mod band;
 mod camera;
 pub mod dda;
+mod depth;
 mod error;
 #[cfg(any(feature = "gpu", feature = "diagnostics"))]
 mod occluder;

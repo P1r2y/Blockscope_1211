@@ -31,6 +31,77 @@ fn grazing_intervals_allow_roundoff_but_reject_separated_slabs() {
 }
 
 #[test]
+fn near_parallel_rays_follow_both_owners_without_snapping_real_slopes() {
+    for z in [-1_000_000, 0, 1_000_000] {
+        let s = scene(vec![region(
+            "strip",
+            [0, 0, z],
+            [3, 1, 1],
+            &["minecraft:stone"],
+            &[0; 3],
+        )]);
+        let grid = Grid::new(&s, 2, &mut Budget::new(None)).unwrap();
+        let cells = |height, dx, dz, skip| {
+            let mut owners = BTreeSet::new();
+            Ray {
+                origin: [1.5, 0.5, height],
+                dir: [dx, 0., dz],
+            }
+            .walk(&grid, skip, |p| {
+                if grid.cell(p).is_some() {
+                    owners.insert(p[0]);
+                }
+                Ok(())
+            })
+            .unwrap();
+            owners
+        };
+        for skip in [false, true] {
+            for dx in [-1., 1.] {
+                for dz in [-f64::EPSILON, f64::EPSILON] {
+                    for plane in [z as f64, z as f64 + 1.] {
+                        assert_eq!(cells(plane, dx, dz, skip), BTreeSet::from([0, 1, 2]));
+                    }
+                    assert!(cells(z as f64 - 0.001, dx, dz, skip).is_empty());
+                    assert!(cells(z as f64 + 1.001, dx, dz, skip).is_empty());
+                }
+            }
+            // A real slope enters the top face at x=1.5. The preceding cell is outside.
+            assert_eq!(
+                cells(z as f64 + 1., 1., -1e-6, skip),
+                BTreeSet::from([1, 2])
+            );
+        }
+    }
+}
+
+#[test]
+fn near_parallel_ray_can_reach_a_distant_slab_from_outside() {
+    let s = scene(vec![region(
+        "distant",
+        [100, 0, 0],
+        [1; 3],
+        &["minecraft:stone"],
+        &[0],
+    )]);
+    let grid = Grid::new(&s, 1, &mut Budget::new(None)).unwrap();
+    let ray = Ray {
+        // This starts outside the boundary tolerance but crosses z=1 at t=64.
+        origin: [0., 0.5, 1. + 64. * f64::EPSILON],
+        dir: [1., 0., -f64::EPSILON],
+    };
+    for skip in [false, true] {
+        let mut touched = false;
+        ray.walk(&grid, skip, |p| {
+            touched |= p == [100, 0, 0];
+            Ok(())
+        })
+        .unwrap();
+        assert!(touched);
+    }
+}
+
+#[test]
 fn skip_matches_stepwise_including_plane_corner_and_negative_depth() {
     let s = scene(vec![
         region("a", [-19, -1, -1], [1; 3], &["minecraft:stone"], &[0]),

@@ -64,6 +64,7 @@ pub(crate) fn fragments(
                 let mut depths = [f64::INFINITY];
                 let mut counters = TileCounters::default();
                 let mut buffer = TileBuffer {
+                    camera: c,
                     x0: x,
                     y0: y,
                     width: 1,
@@ -75,10 +76,18 @@ pub(crate) fn fragments(
                     filter: o.texture_filter,
                 };
                 let layer = if solid { q.layer } else { RenderLayer::Opaque };
-                if q.texture == NO_TEXTURE {
-                    buffer.rasterize_triangle::<false>(&pts, &colors, &uv, q.texture, layer);
+                let world = q
+                    .positions(page)
+                    .map(|v| std::array::from_fn(|i| v[i] as f64 + page.origin[i] as f64));
+                let plane = if solid {
+                    crate::depth::Plane::through(&world, c)
                 } else {
-                    buffer.rasterize_triangle::<true>(&pts, &colors, &uv, q.texture, layer);
+                    crate::depth::Plane::through(&ix.map(|i| world[i]), c)
+                };
+                if q.texture == NO_TEXTURE {
+                    buffer.rasterize_triangle::<false>(&pts, &colors, &uv, q.texture, layer, plane);
+                } else {
+                    buffer.rasterize_triangle::<true>(&pts, &colors, &uv, q.texture, layer, plane);
                 }
                 if depths[0].is_finite() {
                     hits.push(Fragment {
