@@ -174,6 +174,9 @@ User-facing changes are recorded here. The format follows
 ### Fixed
 
 - Preserve later lines on legacy signs without a Text1 field in auto, CPU and banded PNG output.
+- Stabilize depth tests on coplanar axis-aligned surfaces in CPU and DDA.
+  The chest body and lid now resolve in submission order where they overlap.
+  Both backends retain their own translucent sorting rules.
 
 - Render pillager crossbows with third-person hand transforms, saved equipment
   and handedness, including loaded arrow/firework models. Correct item display

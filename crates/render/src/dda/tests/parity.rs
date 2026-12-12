@@ -288,6 +288,87 @@ impl BlockCatalog for Sheets {
 }
 
 #[test]
+fn opaque_wins_coplanar_overlap_but_not_a_nearer_translucent_sheet() {
+    struct Layers(f32);
+    impl BlockCatalog for Layers {
+        fn resolve(&self, state: &BlockStateKey) -> ResolvedBlock {
+            let opaque = state.name == "test:red";
+            let mut block = Sheets {
+                crossing: false,
+                left: if opaque { 0. } else { 4. },
+            }
+            .resolve(state);
+            // The two blocks meet at world z = 1; their quads have different widths.
+            let face = &mut Arc::make_mut(&mut block.model).quads[0];
+            for p in &mut face.vertices {
+                p[2] = if opaque { 16. } else { self.0 * 16. };
+            }
+            if opaque {
+                block.color = Rgba::new(255, 0, 0, 255);
+                block.layer = RenderLayer::Opaque;
+            }
+            block
+        }
+    }
+    let s = scene(vec![region(
+        "layers",
+        [0; 3],
+        [1, 1, 2],
+        &["test:red", "test:blue"],
+        &[0, 1],
+    )]);
+    let o = RenderOptions {
+        width: 61,
+        height: 53,
+        padding: 3.,
+        yaw: 0.,
+        elevation: 0.,
+        camera_target: Some([0.5, 0.5, 1.5]),
+        ..options()
+    };
+    // At z = 1, f32::EPSILON moves the blue sheet one representable step closer.
+    for (offset, expected) in [(f32::EPSILON, [127, 0, 128, 255]), (0., [255, 0, 0, 255])] {
+        let layers = Layers(offset);
+        let mesh = build_mesh(&s, &layers, &MeshLimits::default()).unwrap();
+        let cpu = crate::render_mesh(&s, &mesh, &o).unwrap();
+        // Force both the opaque spool and the translucent spill through disk.
+        let mut banded = crate::band::BandRenderer::with_budgets(&s, &o, None, 7, 1, 1).unwrap();
+        banded.render_pages(&mesh.pages).unwrap();
+        let mut pixels = Vec::new();
+        let sink = crate::band::Rows::new(
+            crate::band::BandLayout::new(&o, 7).unwrap(),
+            |row: &[u8]| {
+                pixels.extend_from_slice(row);
+                Ok(())
+            },
+        );
+        let stats = banded.finish(sink).unwrap();
+        assert!(stats.translucent_spilled && stats.spool_bytes > 0);
+        assert!(cpu.rgba == pixels);
+        let r = DdaRenderer::new(&s, &layers, None, &o, DdaLimits::default()).unwrap();
+        let budget = Mutex::new(r.budget.clone());
+        let mut worker = Worker::new(&r, &budget).unwrap();
+        // Test the entire overlap. At (26, 3), coplanar depths differed by one ulp.
+        for y in 3..50 {
+            for x in 19..54 {
+                let index = ((y * o.width + x) * 4) as usize;
+                assert_eq!(
+                    &cpu.rgba[index..index + 4],
+                    expected,
+                    "CPU {x},{y} offset {offset}"
+                );
+                let pixel = worker.sample(&r, x, y, &budget).unwrap();
+                assert_eq!(
+                    pixel, expected,
+                    "{x},{y} offset {offset}, {:?}",
+                    worker.hits
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn folded_translucent_face_has_two_distinct_intersections() {
     struct Fold;
     impl BlockCatalog for Fold {

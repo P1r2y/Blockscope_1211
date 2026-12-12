@@ -184,7 +184,7 @@ impl<'a> BandRenderer<'a> {
                         statistics: Default::default(),
                     }];
                     run_parallel(&touched, threads, |idx| {
-                        render_parts_tile(&tiles, &parts, idx, o, self.textures)
+                        render_parts_tile(&tiles, &parts, idx, o, self.textures, &self.camera)
                     });
                 })
                 .map_err(|e| RenderError::temp_storage(e.to_string()))?;
@@ -205,6 +205,7 @@ impl<'a> BandRenderer<'a> {
                             o,
                             threads,
                             self.textures,
+                            &self.camera,
                         );
                     }
                 }
@@ -227,6 +228,7 @@ impl<'a> BandRenderer<'a> {
                             o,
                             threads,
                             self.textures,
+                            &self.camera,
                         );
                     }
                 }

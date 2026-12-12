@@ -2031,6 +2031,7 @@ For implementation evidence and the outstanding private benchmark, see the V1 ch
 
 - [x] 对照精确光栅与独立射线，验证 65 × 65 石块轮廓及平移后的擦边射线。
 - [x] 用 65 × 64 侧视图核对 3 × 2 × 1 石块的 32 个边缘像素、相邻空白和微小斜率的远处命中。
+- [x] CPU 和 DDA 按同一轴向平面求深度，验证共面遮挡、真实薄层、强制溢写和分带回放。
 - [x] 释放跨区段范围缓存后再归还预算，用独立堆分配计数验证构建峰值与单字节边界。
 
 **DDA F 验收**　2026-12-12 已运行诊断版 release 对照工具、工作区构建、诊断特性 Clippy 和 `cargo xtask check`。1,067 项通过、0 失败、16 项沿用既有忽略标记。三类合成场景 12 次 DDA 对照解码像素完全一致，带实体输入四次均明确拒绝。见[性能记录](../docs/performance.md#hierarchical-dda)。本地未提供故宫原图与客户端 jar，完整故宫场景仍未验证，不据此推进 GPU 或更改默认后端。

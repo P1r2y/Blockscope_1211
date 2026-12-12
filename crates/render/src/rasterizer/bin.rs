@@ -206,6 +206,7 @@ mod band_tests {
     #[test]
     fn band_bins_keep_only_active_tile_rows() {
         let quad = QuadRender {
+            plane: 0,
             points: [
                 [0., 0., 0.],
                 [8192., 0., 0.],

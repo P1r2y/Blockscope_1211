@@ -184,7 +184,11 @@ pub(super) fn push_page_quads<P: QuadPoint>(
 
             if layer == RenderLayer::Translucent {
                 let depth_key = (points[0][2] + points[1][2] + points[2][2]) / 3.0;
+                let mut points = points;
+                let plane =
+                    crate::depth::Plane::pack(&indices.map(|i| world[i]), camera, &mut points);
                 translucent.push(Triangle {
+                    plane,
                     // Screen coordinates are bounded by the output size, so f32
                     // keeps subpixel precision while halving the point storage.
                     points: points.map(|point| point.map(|value| value as f32)),
@@ -199,7 +203,9 @@ pub(super) fn push_page_quads<P: QuadPoint>(
         }
 
         if keep && layer != RenderLayer::Translucent {
+            let plane = crate::depth::Plane::pack(&world, camera, &mut projected);
             quads.push(QuadRender {
+                plane,
                 points: projected.map(P::from_f64),
                 color,
                 shade,
@@ -279,6 +285,7 @@ pub(super) fn push_page_translucent(
             statistics.triangles += 1;
             let depth_key = (points[0][2] + points[1][2] + points[2][2]) / 3.0;
             translucent.push(Triangle {
+                plane: 0,
                 points: points.map(|point| point.map(|value| value as f32)),
                 color,
                 shade,
@@ -444,6 +451,8 @@ impl QuadPoint for [f32; 3] {
 /// are reconstructed when the quad is rasterized into a tile.
 #[derive(Debug, Clone)]
 pub(super) struct QuadRender<P> {
+    /// Zero for vertex depths, otherwise the packed world-plane tag.
+    pub(super) plane: u8,
     pub(super) points: [P; 4],
     pub(super) color: [u8; 4],
     pub(super) shade: f32,
@@ -463,6 +472,8 @@ pub(super) enum QuadTable {
 /// kept separate from the quad table.
 #[derive(Debug, Clone)]
 pub(super) struct Triangle {
+    /// CPU depth representation. The GPU always uses vertex depths.
+    pub(super) plane: u8,
     /// Projected screen coordinates. Bounded by the output size, so f32 is
     /// enough for subpixel precision and costs half of the f64 representation.
     pub(super) points: [[f32; 3]; 3],
@@ -520,6 +531,7 @@ impl Triangle {
         out[offset..offset + 8].copy_from_slice(&self.depth_key.to_le_bytes());
         offset += 8;
         debug_assert_eq!(offset, 73);
+        out[offset] = self.plane;
         out
     }
 
@@ -558,6 +570,7 @@ impl Triangle {
         (
             tile_index,
             Self {
+                plane: bytes[73],
                 points,
                 color,
                 shade,
@@ -584,6 +597,7 @@ impl Triangle {
     #[cfg(all(test, feature = "gpu"))]
     pub(super) fn for_test(depth_key: f64) -> Self {
         Self {
+            plane: 0,
             points: [[0.0; 3]; 3],
             color: [255; 4],
             shade: 1.0,

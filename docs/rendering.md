@@ -51,6 +51,14 @@ cutout samples terminate the ray at alpha ≥ 0.5. Transparent hits strictly
 in front of that sample are accumulated front to back. The remaining
 transmittance is applied to the terminating surface or the background.
 
+For depth testing against an axis-aligned plane, both paths intersect the
+camera ray with the constant world coordinate. Coplanar translucent fragments
+cannot leak through an opaque surface just because the two triangles have
+different interpolation errors. A genuinely closer layer still blends. The
+CPU keeps its original sort keys and compact screen coordinates. Sloped faces
+retain their interpolated depths. Exact CPU and DDA colors can still differ
+at projected edges or where translucent layers exchange depth.
+
 The same DDA build must produce identical PNG bytes across thread counts
 and band heights. The [comparison tests](../crates/render/src/dda/tests/parity.rs)
 separately check an independent world-space solver and replay the CPU's
