@@ -1986,6 +1986,8 @@ For implementation evidence and the outstanding private benchmark, see the V1 ch
 - [x] **检查点 B　表模式、逐页与溢写的图像和统计一致**
 - [x] [RB7 让网格生产方能在接收失败时停止](row-band-output-plan.md#rb7-让网格生产方能在接收失败时停止)
 - [x] [RB8 接入单视角 CPU 文件输出](row-band-output-plan.md#rb8-接入单视角-cpu-文件输出)
+- [x] [Opt-in scene-aware selection](scene-aware-render-selection-spec.md) — preserve legacy sign text and budget CPU bands.
+- [x] Document the measured profile and keep DDA execution explicit. Private benchmark evidence stays local.
 - [x] **检查点 C　命令行选择、拒绝与兼容性通过**
 - [x] [RB9 一致性矩阵和分配计量](row-band-output-plan.md#rb9-一致性矩阵和分配计量)
 - [x] [RB10 记录性能与兼容性结果](row-band-output-plan.md#rb10-记录性能与兼容性结果)
