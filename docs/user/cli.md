@@ -156,8 +156,14 @@ fails with `BACKEND_UNAVAILABLE` instead. GPU output is visually close to the
 CPU reference but is not byte-exact across drivers, so golden PNGs and
 determinism guarantees remain on `cpu`.
 
-`--precision fast` only affects CPU projection. The default `exact` path is
-unchanged. Fast stores screen points as f32, which shrinks the projected table
+The default `--precision exact` projects translucent faces in f64 when their
+compact local coordinates round-trip without loss. This preserves coverage
+near pixel centers. Other faces retain compact screen coordinates. CPU and
+DDA use the same depth for coincident axis-aligned faces. Overlapping
+transparent layers may still differ in color due to ordering or blending.
+
+`--precision fast` only affects CPU projection. It stores screen points
+as f32, which shrinks the projected table
 and speeds up projection and tile reads, but can change edge coverage and
 nearest-neighbor texture sampling on a small fraction of pixels. Use it for
 previews or throughput, not for byte-for-byte comparisons. The GPU backend

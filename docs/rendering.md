@@ -63,6 +63,11 @@ mode retain compact projected points. The triangle and spill sizes are unchanged
 Sloped faces retain their interpolated depths. Exact CPU and DDA colors can
 still differ at projected edges or where translucent layers exchange depth.
 
+The side-on 3 × 2 × 1 stone regression at 65 × 64 now retains all 32 boundary
+pixels and leaves the adjacent background clear. In the synthetic textured
+golden, 76 pixels change where the chest lid and body coincide. The two faces
+now resolve consistently in submission order. No other golden changed.
+
 The same DDA build must produce identical PNG bytes across thread counts
 and band heights. The [comparison tests](../crates/render/src/dda/tests/parity.rs)
 separately check an independent world-space solver and replay the CPU's
