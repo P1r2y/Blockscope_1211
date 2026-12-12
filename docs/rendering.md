@@ -55,9 +55,13 @@ For depth testing against an axis-aligned plane, both paths intersect the
 camera ray with the constant world coordinate. Coplanar translucent fragments
 cannot leak through an opaque surface just because the two triangles have
 different interpolation errors. A genuinely closer layer still blends. The
-CPU keeps its original sort keys and compact screen coordinates. Sloped faces
-retain their interpolated depths. Exact CPU and DDA colors can still differ
-at projected edges or where translucent layers exchange depth.
+CPU keeps its original f64 transparency sort keys. In exact mode, translucent
+quads whose vertices round-trip relative to the rounded camera center store
+those local positions. Binning, spill and tile replay project them in f64 so
+a rounded screen edge cannot move onto a sample center. Other quads and fast
+mode retain compact projected points. The triangle and spill sizes are unchanged.
+Sloped faces retain their interpolated depths. Exact CPU and DDA colors can
+still differ at projected edges or where translucent layers exchange depth.
 
 The same DDA build must produce identical PNG bytes across thread counts
 and band heights. The [comparison tests](../crates/render/src/dda/tests/parity.rs)

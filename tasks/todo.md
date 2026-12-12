@@ -2,6 +2,10 @@
 
 **Status:** Active
 
+- [x] Preserve exact sample coverage of reversible transparent quads in table,
+      tiled spill and banded CPU rendering. Check compact storage, translated
+      scenes and the fast path.
+
 Only unfinished work is listed here. Completed task details live in
 `CHANGELOG.md` and git history.
 

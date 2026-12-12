@@ -1,3 +1,5 @@
+mod compact;
+
 use super::RenderStatistics;
 use super::geometry::{bounds, dot3};
 use crate::camera::Camera;
@@ -158,6 +160,12 @@ pub(super) fn push_page_quads<P: QuadPoint>(
         let uvs = quad.uvs();
         let texture = quad.texture;
         let layer = quad.layer;
+        let local =
+            if layer == RenderLayer::Translucent && options.precision == RenderPrecision::Exact {
+                compact::lossless_points(world, camera)
+            } else {
+                None
+            };
         let mut keep = false;
 
         for indices in [[0usize, 1, 2], [0, 2, 3]] {
@@ -184,14 +192,11 @@ pub(super) fn push_page_quads<P: QuadPoint>(
 
             if layer == RenderLayer::Translucent {
                 let depth_key = (points[0][2] + points[1][2] + points[2][2]) / 3.0;
-                let mut points = points;
-                let plane =
-                    crate::depth::Plane::pack(&indices.map(|i| world[i]), camera, &mut points);
+                let (plane, points) =
+                    compact::encode(local.as_ref(), indices, &world, points, camera);
                 translucent.push(Triangle {
                     plane,
-                    // Screen coordinates are bounded by the output size, so f32
-                    // keeps subpixel precision while halving the point storage.
-                    points: points.map(|point| point.map(|value| value as f32)),
+                    points,
                     color,
                     shade,
                     ao: [ao[indices[0]], ao[indices[1]], ao[indices[2]]],
@@ -472,10 +477,9 @@ pub(super) enum QuadTable {
 /// kept separate from the quad table.
 #[derive(Debug, Clone)]
 pub(super) struct Triangle {
-    /// CPU depth representation. The GPU always uses vertex depths.
+    /// CPU geometry tag. The GPU always uses projected vertex depths.
     pub(super) plane: u8,
-    /// Projected screen coordinates. Bounded by the output size, so f32 is
-    /// enough for subpixel precision and costs half of the f64 representation.
+    /// Lossless camera-local positions or compact projected vertices.
     pub(super) points: [[f32; 3]; 3],
     pub(super) color: [u8; 4],
     pub(super) shade: f32,
@@ -594,7 +598,7 @@ impl Triangle {
         Self::decode_record(bytes).1
     }
 
-    #[cfg(all(test, feature = "gpu"))]
+    #[cfg(test)]
     pub(super) fn for_test(depth_key: f64) -> Self {
         Self {
             plane: 0,
@@ -608,7 +612,7 @@ impl Triangle {
         }
     }
 
-    /// Expand the compact screen points for binning and rasterization.
+    /// Widen the stored components without interpreting the CPU geometry tag.
     pub(super) fn points_f64(&self) -> [[f64; 3]; 3] {
         self.points.map(|point| point.map(f64::from))
     }

@@ -101,13 +101,13 @@ impl<'a> StreamingRenderer<'a> {
         };
 
         Self {
-            camera,
             options,
             textures,
             tiles,
             translucent: TranslucentWriter::new(TranslucentStore::new(
-                budget, tiles_x, tiles_y, tile_size,
+                budget, tiles_x, tiles_y, tile_size, &camera,
             )),
+            camera,
             bin_pool: Vec::new(),
             statistics,
             threads,
@@ -233,7 +233,8 @@ impl<'a> StreamingRenderer<'a> {
         match translucent_parts {
             TranslucentParts::Memory(translucent) => {
                 if !translucent.is_empty() {
-                    let triangle_bins = bin_triangles(&translucent, width, height, tile_size);
+                    let triangle_bins =
+                        bin_triangles(&translucent, width, height, tile_size, &camera);
                     let touched: Vec<usize> = (0..triangle_bins.len())
                         .filter(|&index| !triangle_bins.is_empty(index))
                         .collect();

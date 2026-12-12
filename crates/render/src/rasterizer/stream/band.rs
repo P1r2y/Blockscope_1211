@@ -71,14 +71,14 @@ impl<'a> BandRenderer<'a> {
             options,
             textures,
             layout,
-            camera,
             size,
             geometry: Store::new(
                 options.height.div_ceil(rows) as usize,
                 options.precision,
                 spool_bytes,
             ),
-            translucent: TranslucentStore::new(translucent_budget, cols, lines, size),
+            translucent: TranslucentStore::new(translucent_budget, cols, lines, size, &camera),
+            camera,
             failure: None,
             stats: RenderStatistics {
                 width: options.width,
@@ -192,7 +192,7 @@ impl<'a> BandRenderer<'a> {
                 TranslucentParts::Memory(t) => {
                     if !t.is_empty() {
                         let mut window = make_bins();
-                        window.push_triangles(t);
+                        window.push_triangles(t, &self.camera);
                         let bins = &window;
                         let touched: Vec<_> = (0..tiles.len())
                             .filter(|j| !bins.is_empty(first + j))

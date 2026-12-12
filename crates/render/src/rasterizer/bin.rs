@@ -128,9 +128,9 @@ impl BinSet {
         }
     }
 
-    pub(super) fn push_triangles(&mut self, triangles: &[Triangle]) {
+    pub(super) fn push_triangles(&mut self, triangles: &[Triangle], camera: &crate::Camera) {
         for (index, triangle) in triangles.iter().enumerate() {
-            let points = triangle.points_f64();
+            let (points, _) = triangle.cpu_geometry(camera);
             let bbox = bounds(&points);
             if bbox[2] < 0.0 || bbox[0] >= self.width || bbox[3] < 0.0 || bbox[1] >= self.height {
                 continue;
@@ -175,9 +175,10 @@ pub(super) fn bin_triangles(
     width: u32,
     height: u32,
     tile_size: u32,
+    camera: &crate::Camera,
 ) -> BinSet {
     let mut bins = BinSet::new(width, height, tile_size);
-    bins.push_triangles(triangles);
+    bins.push_triangles(triangles, camera);
     bins
 }
 

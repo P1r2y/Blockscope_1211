@@ -397,7 +397,7 @@ fn rasterize(
 
     let jobs = tile_jobs(width, height, tile_size);
     let quad_bins = bin_quads(quads, width, height, tile_size);
-    let triangle_bins = bin_triangles(translucent, width, height, tile_size);
+    let triangle_bins = bin_triangles(translucent, width, height, tile_size, camera);
     let threads = worker_count(options.threads, jobs.len());
     let total_tiles = jobs.len() as u64;
     let sink = progress.map(|callback| {

@@ -267,8 +267,7 @@ impl TileBuffer<'_> {
     pub(super) fn rasterize_translucent(&mut self, triangle: &Triangle) {
         let colors = triangle.colors();
         let uvs = triangle.uvs();
-        let points = triangle.points_f64();
-        let plane = crate::depth::Plane::unpack(triangle.plane, &points);
+        let (points, plane) = triangle.cpu_geometry(self.camera);
         if triangle.texture == NO_TEXTURE {
             self.rasterize_triangle::<false>(
                 &points,
