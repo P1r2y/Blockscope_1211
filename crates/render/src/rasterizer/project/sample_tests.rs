@@ -80,8 +80,7 @@ fn projections_between_sample_columns_create_no_records() {
 
 #[test]
 fn a_stored_f32_edge_can_round_onto_a_sample_center() {
-    // The exact right edge lies just below screen x=16.5. Both compact
-    // representations round it onto the closed sample boundary.
+    // Only fast mode rounds this reversible quad onto the closed boundary.
     let offset = 2.0f64.powi(-24);
     assert_eq!(
         projected_records(RenderLayer::Opaque, RenderPrecision::Exact, 0.5, offset, 1),
@@ -95,6 +94,16 @@ fn a_stored_f32_edge_can_round_onto_a_sample_center() {
         projected_records(
             RenderLayer::Translucent,
             RenderPrecision::Exact,
+            0.5,
+            offset,
+            1
+        ),
+        (0, 0)
+    );
+    assert_eq!(
+        projected_records(
+            RenderLayer::Translucent,
+            RenderPrecision::Fast,
             0.5,
             offset,
             1

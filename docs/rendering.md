@@ -35,6 +35,10 @@ or crosses an edge, it tests adjacent owners before advancing. When slab
 intersections round a tangent in opposite directions, the walker rechecks
 the entry point against the closed bounds using the same coordinate-scaled
 tolerance as cell traversal. A grazing interval gets a single boundary visit.
+When the origin lies on a grid plane within that tolerance and the normalized
+direction has only roundoff along its normal, clipping and stepping both treat
+the ray as parallel to the plane. A ray starting away from the plane retains
+its slope so that it can still enter a distant section.
 
 The overhang builder frees the per-section span buffer before reserving
 additional sections. A separate allocation test measures the construction
@@ -46,6 +50,23 @@ counted once. Folded faces can have two distinct intersections. Passing
 cutout samples terminate the ray at alpha ≥ 0.5. Transparent hits strictly
 in front of that sample are accumulated front to back. The remaining
 transmittance is applied to the terminating surface or the background.
+
+For depth testing against an axis-aligned plane, both paths intersect the
+camera ray with the constant world coordinate. Coplanar translucent fragments
+cannot leak through an opaque surface just because the two triangles have
+different interpolation errors. A genuinely closer layer still blends. The
+CPU keeps its original f64 transparency sort keys. In exact mode, translucent
+quads whose vertices round-trip relative to the rounded camera center store
+those local positions. Binning, spill and tile replay project them in f64 so
+a rounded screen edge cannot move onto a sample center. Other quads and fast
+mode retain compact projected points. The triangle and spill sizes are unchanged.
+Sloped faces retain their interpolated depths. Exact CPU and DDA colors can
+still differ at projected edges or where translucent layers exchange depth.
+
+The side-on 3 × 2 × 1 stone regression at 65 × 64 now retains all 32 boundary
+pixels and leaves the adjacent background clear. In the synthetic textured
+golden, 76 pixels change where the chest lid and body coincide. The two faces
+now resolve consistently in submission order. No other golden changed.
 
 The same DDA build must produce identical PNG bytes across thread counts
 and band heights. The [comparison tests](../crates/render/src/dda/tests/parity.rs)

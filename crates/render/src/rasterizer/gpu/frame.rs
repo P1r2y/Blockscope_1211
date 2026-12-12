@@ -191,6 +191,7 @@ impl ResidentTranslucent {
                 statistics.triangles += 1;
                 let depth_key = (points[0][2] + points[1][2] + points[2][2]) / 3.0;
                 translucent.push(Triangle {
+                    plane: 0,
                     points: points.map(|point| point.map(|value| value as f32)),
                     color: quad.color,
                     shade: quad.shade,

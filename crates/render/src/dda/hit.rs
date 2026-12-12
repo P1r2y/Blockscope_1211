@@ -60,7 +60,13 @@ impl Sample<'_> {
             }
             let inv = 1. / area;
             let w = e.map(|v| v * inv);
-            let depth = w[0] * a[2] + w[1] * b[2] + w[2] * c[2];
+            let world = ix.map(|v| {
+                std::array::from_fn(|axis| f64::from(order.0[axis]) * 16. + f64::from(pos[v][axis]))
+            });
+            let depth = crate::depth::Plane::through(&world, self.camera).map_or_else(
+                || w[0] * a[2] + w[1] * b[2] + w[2] * c[2],
+                |plane| plane.depth(self.camera, self.xy),
+            );
             let shade = if quad.shade {
                 self.options.lighting.face_shade(normal)
             } else {

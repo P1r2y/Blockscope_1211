@@ -12,7 +12,7 @@ use super::spill::{
 use super::tile::{TileBuffer, TileCounters};
 use crate::{Background, Camera, RenderError, RenderOptions, RenderOutput, RenderPrecision};
 use blockscope_material::TextureSet;
-use blockscope_mesh::{MeshPage, NO_TEXTURE, RenderLayer};
+use blockscope_mesh::{MeshPage, RenderLayer};
 use blockscope_scene::Scene;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -101,13 +101,13 @@ impl<'a> StreamingRenderer<'a> {
         };
 
         Self {
-            camera,
             options,
             textures,
             tiles,
             translucent: TranslucentWriter::new(TranslucentStore::new(
-                budget, tiles_x, tiles_y, tile_size,
+                budget, tiles_x, tiles_y, tile_size, &camera,
             )),
+            camera,
             bin_pool: Vec::new(),
             statistics,
             threads,
@@ -178,7 +178,7 @@ impl<'a> StreamingRenderer<'a> {
             let options = self.options;
             let textures = self.textures;
             run_parallel(&touched, self.threads, |tile_index| {
-                render_parts_tile(tiles, &parts, tile_index, options, textures);
+                render_parts_tile(tiles, &parts, tile_index, options, textures, &self.camera);
             });
         }
         self.tile_time += tile_started.elapsed();
@@ -221,7 +221,7 @@ impl<'a> StreamingRenderer<'a> {
             project_time,
             spill_time,
             tile_time,
-            camera: _,
+            camera,
         } = self;
 
         let resolve_started = Instant::now();
@@ -233,7 +233,8 @@ impl<'a> StreamingRenderer<'a> {
         match translucent_parts {
             TranslucentParts::Memory(translucent) => {
                 if !translucent.is_empty() {
-                    let triangle_bins = bin_triangles(&translucent, width, height, tile_size);
+                    let triangle_bins =
+                        bin_triangles(&translucent, width, height, tile_size, &camera);
                     let touched: Vec<usize> = (0..triangle_bins.len())
                         .filter(|&index| !triangle_bins.is_empty(index))
                         .collect();
@@ -245,6 +246,7 @@ impl<'a> StreamingRenderer<'a> {
                         options,
                         threads,
                         textures,
+                        &camera,
                     );
                 }
             }
@@ -262,7 +264,7 @@ impl<'a> StreamingRenderer<'a> {
                                 .then(|| scope.spawn(move || reader.read_bucket(bucket_index + 1)));
                             let render_started = Instant::now();
                             render_translucent_bucket(
-                                &tiles, 0, &bucket, options, threads, textures,
+                                &tiles, 0, &bucket, options, threads, textures, &camera,
                             );
                             bucket_render_time += render_started.elapsed();
                             next = handle;
@@ -502,6 +504,7 @@ fn render_parts_tile(
     tile_index: usize,
     options: &RenderOptions,
     textures: Option<&TextureSet>,
+    camera: &Camera,
 ) {
     let mut guard = tiles[tile_index]
         .lock()
@@ -514,6 +517,7 @@ fn render_parts_tile(
     } = &mut *guard;
     let job = *job;
     let mut buffer = TileBuffer {
+        camera,
         x0: job.x0,
         y0: job.y0,
         width: job.width,
@@ -532,6 +536,7 @@ fn render_parts_tile(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_stream_translucent(
     tiles: &[Mutex<StreamTile>],
     triangles: &[Triangle],
@@ -540,6 +545,7 @@ fn render_stream_translucent(
     options: &RenderOptions,
     threads: usize,
     textures: Option<&TextureSet>,
+    camera: &Camera,
 ) {
     let work = |tile_index: usize| {
         let mut guard = tiles[tile_index]
@@ -553,6 +559,7 @@ fn render_stream_translucent(
         } = &mut *guard;
         let job = *job;
         let mut buffer = TileBuffer {
+            camera,
             x0: job.x0,
             y0: job.y0,
             width: job.width,
@@ -578,26 +585,7 @@ fn render_stream_translucent(
         });
 
         for (_, triangle) in translucent {
-            let colors = triangle.colors();
-            let uvs = triangle.uvs();
-            let points = triangle.points_f64();
-            if triangle.texture == NO_TEXTURE {
-                buffer.rasterize_triangle::<false>(
-                    &points,
-                    &colors,
-                    &uvs,
-                    triangle.texture,
-                    RenderLayer::Translucent,
-                );
-            } else {
-                buffer.rasterize_triangle::<true>(
-                    &points,
-                    &colors,
-                    &uvs,
-                    triangle.texture,
-                    RenderLayer::Translucent,
-                );
-            }
+            buffer.rasterize_translucent(triangle);
         }
     };
 
@@ -611,6 +599,7 @@ fn render_translucent_bucket(
     options: &RenderOptions,
     threads: usize,
     textures: Option<&TextureSet>,
+    camera: &Camera,
 ) {
     let indices: Vec<usize> = bucket
         .keys()
@@ -632,6 +621,7 @@ fn render_translucent_bucket(
         } = &mut *guard;
         let job = *job;
         let mut buffer = TileBuffer {
+            camera,
             x0: job.x0,
             y0: job.y0,
             width: job.width,
@@ -656,26 +646,7 @@ fn render_translucent_bucket(
         });
 
         for (_, triangle) in visible {
-            let colors = triangle.colors();
-            let uvs = triangle.uvs();
-            let points = triangle.points_f64();
-            if triangle.texture == NO_TEXTURE {
-                buffer.rasterize_triangle::<false>(
-                    &points,
-                    &colors,
-                    &uvs,
-                    triangle.texture,
-                    RenderLayer::Translucent,
-                );
-            } else {
-                buffer.rasterize_triangle::<true>(
-                    &points,
-                    &colors,
-                    &uvs,
-                    triangle.texture,
-                    RenderLayer::Translucent,
-                );
-            }
+            buffer.rasterize_translucent(triangle);
         }
     };
 

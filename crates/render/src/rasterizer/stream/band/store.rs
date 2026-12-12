@@ -63,7 +63,8 @@ impl Store {
             cursor.write_all(&uv.to_le_bytes())?;
         }
         cursor.write_all(&quad.texture.to_le_bytes())?;
-        cursor.write_all(&[u8::from(quad.layer == RenderLayer::Cutout)])?;
+        // The low bit stores the layer, the next two bits carry the depth plane.
+        cursor.write_all(&[(quad.plane << 1) | u8::from(quad.layer == RenderLayer::Cutout)])?;
         debug_assert!(cursor.is_empty());
         for i in bands {
             let run = &mut self.runs[i];
@@ -173,9 +174,8 @@ fn decode<T>(mut r: &[u8], value: impl Fn(&mut &[u8]) -> T) -> io::Result<QuadRe
     let ao = take(&mut r);
     let uvs = std::array::from_fn(|_| std::array::from_fn(|_| i16::from_le_bytes(take(&mut r))));
     let texture = u16::from_le_bytes(take(&mut r));
-    let layer = match r {
-        [0] => RenderLayer::Opaque,
-        [1] => RenderLayer::Cutout,
+    let flags = match r {
+        [flags @ 0..=7] => *flags,
         _ => {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -184,13 +184,18 @@ fn decode<T>(mut r: &[u8], value: impl Fn(&mut &[u8]) -> T) -> io::Result<QuadRe
         }
     };
     Ok(QuadRender {
+        plane: flags >> 1,
+        layer: if flags & 1 == 0 {
+            RenderLayer::Opaque
+        } else {
+            RenderLayer::Cutout
+        },
         points,
         color,
         shade,
         ao,
         uvs,
         texture,
-        layer,
     })
 }
 
@@ -246,6 +251,7 @@ mod tests {
                         .push(
                             1..3,
                             &QuadRender {
+                                plane: 0,
                                 points: [[p, 1., 2.]; 4],
                                 color: [n; 4],
                                 shade: 0.75,
