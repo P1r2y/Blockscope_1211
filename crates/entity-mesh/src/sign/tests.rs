@@ -27,6 +27,6 @@ fn later_lines_require_an_in_bounds_sign_block() {
     let mut scene = Scene::new(Default::default(), vec![region], vec![]).unwrap();
     for (x, expected) in [(0, false), (1, true), (2, false)] {
         scene.regions[0].block_entities[0].local_pos[0] = x;
-        assert_eq!(has_sign_text_with_legacy_lines(&scene), expected);
+        assert_eq!(has_sign_text(&scene), expected);
     }
 }

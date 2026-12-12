@@ -2,6 +2,10 @@
 
 **Status:** Active
 
+- [x] Preserve exact sample coverage of reversible transparent quads in table,
+      tiled spill and banded CPU rendering. Check compact storage, translated
+      scenes and the fast path.
+
 Only unfinished work is listed here. Completed task details live in
 `CHANGELOG.md` and git history.
 
@@ -1981,6 +1985,7 @@ For implementation evidence and the outstanding private benchmark, see the V1 ch
 - [x] [CPU sample-grid rejection](../docs/cpu-sample-culling.md) — reject provable misses before binning and spooling.
 - [x] Preserve counters, sort keys, supersampling, and f32 sample boundaries.
 - [x] [RB5 有序暂存不透明和镂空图元](row-band-output-plan.md#rb5-有序暂存不透明和镂空图元)
+- [x] 旧告示牌缺 Text1 时核对后续三行、自动渲染、CPU 分带、显式忽略及服务流式保护。
 - [x] 分带重放结束后先关闭文件再清理暂存，磁盘回放测试和 wasm32 Worker 的 Clippy 检查通过。
 - [x] [RB6 合并透明层与全图统计](row-band-output-plan.md#rb6-合并透明层与全图统计)
 - [x] **检查点 B　表模式、逐页与溢写的图像和统计一致**
@@ -2033,6 +2038,8 @@ For implementation evidence and the outstanding private benchmark, see the V1 ch
 **DDA A 至 E**　2026-12-12 已完成内容拒绝、按容量计量、稀疏索引、与网格共享表面规则、两级跳空、分带合成和 CLI。重放覆盖裸色、纹理、斜水面、折叠面、真实交点排序、等深、闭边和投影舍入。三视角共 7,776 个像素，仅一处 CPU 次序差异，独立射线与 DDA 一致。
 
 - [x] 对照精确光栅与独立射线，验证 65 × 65 石块轮廓及平移后的擦边射线。
+- [x] 用 65 × 64 侧视图核对 3 × 2 × 1 石块的 32 个边缘像素、相邻空白和微小斜率的远处命中。
+- [x] CPU 和 DDA 按同一轴向平面求深度，验证共面遮挡、真实薄层、强制溢写和分带回放。
 - [x] 释放跨区段范围缓存后再归还预算，用独立堆分配计数验证构建峰值与单字节边界。
 
 **DDA F 验收**　2026-12-12 已运行诊断版 release 对照工具、工作区构建、诊断特性 Clippy 和 `cargo xtask check`。1,067 项通过、0 失败、16 项沿用既有忽略标记。三类合成场景 12 次 DDA 对照解码像素完全一致，带实体输入四次均明确拒绝。见[性能记录](../docs/performance.md#hierarchical-dda)。本地未提供故宫原图与客户端 jar，完整故宫场景仍未验证，不据此推进 GPU 或更改默认后端。
@@ -2057,3 +2064,4 @@ For implementation evidence and the outstanding private benchmark, see the V1 ch
 - [x] Share conservative sample rejection with supplemental DDA geometry. Cover empty bins, exact sample corners and supersampling.
 - [x] Replay 20 inputs against the CPU and corrected DDA references, plus the rejected input and budget cases.
 - [x] Run the workspace suite, diagnostics, GPU feature checks and WASM lint.
+- [x] Verify legacy signs, ray boundaries and coplanar depth across local builds. Replay CPU/DDA differences by sample and preserve the two transparency policies.

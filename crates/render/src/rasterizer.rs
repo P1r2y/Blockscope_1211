@@ -364,6 +364,7 @@ fn render_mesh_internal(
     let threads = worker_count(options.threads, mesh.pages.len());
     let (quads, translucent) = project_mesh_pages(mesh, &camera, options, &mut statistics, threads);
     let rgba = rasterize(
+        &camera,
         &quads,
         &translucent,
         options,
@@ -380,6 +381,7 @@ fn render_mesh_internal(
 }
 
 fn rasterize(
+    camera: &Camera,
     quads: &QuadTable,
     translucent: &[Triangle],
     options: &RenderOptions,
@@ -396,7 +398,7 @@ fn rasterize(
 
     let jobs = tile_jobs(width, height, tile_size);
     let quad_bins = bin_quads(quads, width, height, tile_size);
-    let triangle_bins = bin_triangles(translucent, width, height, tile_size);
+    let triangle_bins = bin_triangles(translucent, width, height, tile_size, camera);
     let threads = worker_count(options.threads, jobs.len());
     let total_tiles = jobs.len() as u64;
     let sink = progress.map(|callback| {
@@ -405,6 +407,7 @@ fn rasterize(
     });
     let tiles = if threads > 1 {
         render_tiles_parallel(
+            camera,
             quads,
             translucent,
             options,
@@ -419,6 +422,7 @@ fn rasterize(
         jobs.iter()
             .map(|job| {
                 let tile = render_tile(
+                    camera,
                     quads,
                     translucent,
                     options,

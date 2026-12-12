@@ -19,7 +19,37 @@ temporary file storage. The third explicitly requests experimental DDA. A cost
 recommendation alone never enables DDA. Its estimates still use the earlier
 thin-slab calibration and can be inaccurate for the integrated renderer.
 
-## What V6 adds
+## Local correctness update
+
+The CLI now detects legacy sign text on any of the four lines before selecting
+streaming. The same decision applies to cost selection and the service guard.
+Both CPU and DDA evaluate depth against a shared plane for axis-aligned faces.
+The interpolation fallback remains in use for sloped surfaces. The compact
+CPU records and spill files retain their previous sizes.
+
+On the 20-input 128 × 128 corpus, the CPU/DDA differences fell from 301 to
+18 pixels. A replay using the original projected triangles reproduced each
+pixel on both paths. All 283 differences at coincident surfaces disappeared.
+The remaining 18 are due to average versus per-sample depth ordering. No new
+locations differed and the alpha channels matched.
+
+In exact CPU mode, a translucent quad can retain compact positions relative
+to the rounded camera center if all four vertices round-trip without loss.
+The renderer projects them in f64 for sample culling, binning and tile replay.
+Other quads retain the projected f32 representation. Replaying the slab now
+matches DDA at both 768² and 1536², including the 11 formerly rounded samples.
+
+On a 1024² building view the paths differed at 903 pixels before these fixes
+and 444 afterward. All 459 coplanar differences disappeared. Replaying the
+remaining samples isolated 389 order differences and 55 differences from
+compositing with the same layer order. The latter changed a channel by at most
+one unit. That comparison used single sampling and four threads.
+
+The corrected CPU results can differ from older builds. The synthetic texture
+golden changed only at 76 samples on the chest body/lid overlap. The separate
+65 × 64 side-on cuboid and 65 × 65 grazing cube tests cover boundary rays.
+
+## Earlier V6 measurements
 
 With retained geometry, a projected quad can occupy memory in several bins even
 when it lies between sample centers. The DDA path now uses the CPU sample-gap
@@ -45,7 +75,7 @@ and 64-row DDA bands. One warmup per build preceded three alternating runs in
 fresh processes. The output PNG was identical in every run. This comparison
 isolates supplemental culling on a single input. Results will vary by scene.
 
-## Validation
+## Historical results before the plane fix
 
 - All 20 CPU PNGs and all 20 cost-policy PNGs matched the archived CPU reference
   byte for byte. All 20 explicitly selected DDA PNGs matched the corrected
@@ -65,6 +95,7 @@ isolates supplemental culling on a single input. Results will vary by scene.
 ```sh
 cargo xtask check
 cargo test --locked -p blockscope-render --lib grazing_
+cargo test --locked -p blockscope-render --lib exact_translucent_edges
 cargo test --locked -p blockscope-render --test dda_memory
 cargo test --locked -p blockscope-cli --test dda --test signs --test auto_cost
 cargo clippy --locked -p blockscope-worker --target wasm32-unknown-unknown -- -D warnings

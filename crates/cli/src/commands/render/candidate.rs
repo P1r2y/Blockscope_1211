@@ -257,8 +257,7 @@ pub(super) fn select(
     }
     let full_mesh = args.stream_mesh == StreamMeshMode::Off
         || stats.entities > 0
-        || (stats.block_entities > 0
-            && blockscope_entity_mesh::has_sign_text_with_legacy_lines(scene));
+        || (stats.block_entities > 0 && blockscope_entity_mesh::has_sign_text(scene));
     Ok(Some(Decision {
         features,
         dda,

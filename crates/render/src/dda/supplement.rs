@@ -9,6 +9,7 @@ use blockscope_mesh::{MeshError, MeshPage, Quad};
 
 struct Surface {
     quad: Quad,
+    plane: u8,
     projected: [[f64; 3]; 4],
     normal: [f32; 3],
     order: Order,
@@ -76,11 +77,14 @@ impl Supplement {
                 let y0 = ymin.floor().max(0.0) as usize / tile_size;
                 let y1 = (ymax.ceil().max(0.0) as usize).min(h - 1) / tile_size;
                 let index = out.surfaces.len();
+                let mut projected = projected;
+                let plane = crate::depth::Plane::pack(&world, camera, &mut projected);
                 let order: Order = ([i32::MAX; 3], pi as u32, 0, qi, 0);
                 budget.push(
                     &mut out.surfaces,
                     Surface {
                         quad: quad.clone(),
+                        plane,
                         projected,
                         normal,
                         order,
@@ -110,7 +114,9 @@ impl Supplement {
         {
             let s = &self.surfaces[i];
             for hit in sample
-                .hit_projected(s.order, &s.quad, s.projected, s.normal)
+                .hit_projected(s.order, &s.quad, s.projected, s.normal, |_| {
+                    crate::depth::Plane::unpack(s.plane, &s.projected)
+                })
                 .into_iter()
                 .flatten()
             {
@@ -249,6 +255,12 @@ mod tests {
         };
         let original = sample(&[]);
         assert_ne!(original, [0; 4]);
+        assert_eq!(sample(&[page(1.0, 128)]), original, "coplanar supplement");
+        assert_ne!(
+            sample(&[page(1.0 + f32::EPSILON, 128)]),
+            original,
+            "nearer supplement"
+        );
         assert_eq!(
             sample(&[page(-1.0, 255)]),
             original,

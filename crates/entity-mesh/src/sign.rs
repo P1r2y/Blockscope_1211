@@ -11,14 +11,6 @@ fn has_standard_lines(data: &NbtCompound) -> bool {
         || data.get("Text1").is_some()
 }
 
-pub fn has_sign_text(scene: &Scene) -> bool {
-    scene
-        .regions
-        .iter()
-        .flat_map(|r| &r.block_entities)
-        .any(|b| has_standard_lines(&b.data))
-}
-
 pub(crate) fn sign_at(region: &Region, position: [u32; 3]) -> Option<SignGeometry> {
     let [x, y, z] = position;
     let [w, h, d] = region.size;
@@ -30,15 +22,16 @@ pub(crate) fn sign_at(region: &Region, position: [u32; 3]) -> Option<SignGeometr
     SignGeometry::from_state(state)
 }
 
-/// Signs with legacy lines beyond Text1 also need glyphs from the full mesh.
-pub fn has_sign_text_with_legacy_lines(scene: &Scene) -> bool {
+/// A legacy sign can omit Text1 while retaining a later line. Only inspect
+/// block geometry for these records, since unrelated NBT can also use Text2.
+pub fn has_sign_text(scene: &Scene) -> bool {
     scene.regions.iter().any(|region| {
         region.block_entities.iter().any(|b| {
             has_standard_lines(&b.data)
-                || (sign_at(region, b.local_pos).is_some()
-                    && ["Text2", "Text3", "Text4"]
-                        .iter()
-                        .any(|k| b.data.get(k).is_some()))
+                || (["Text2", "Text3", "Text4"]
+                    .iter()
+                    .any(|k| b.data.get(k).is_some())
+                    && sign_at(region, b.local_pos).is_some())
         })
     })
 }
