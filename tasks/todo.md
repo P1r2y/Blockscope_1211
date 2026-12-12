@@ -2050,3 +2050,10 @@ For implementation evidence and the outstanding private benchmark, see the V1 ch
 - [x] Bypass overhang indexing when all model vertices stay inside their owning cells.
 - [x] Charge temporary caches to the existing DDA memory budget and preserve occupied-state overflow errors.
 - [x] Exercise the cache, per-section spans and section growth together under the measured heap limit.
+
+## V6 integration
+
+- [x] Integrate all four reviewed branches with the shared renderer and keep DDA opt-in.
+- [x] Share conservative sample rejection with supplemental DDA geometry. Cover empty bins, exact sample corners and supersampling.
+- [x] Replay 20 inputs against the CPU and corrected DDA references, plus the rejected input and budget cases.
+- [x] Run the workspace suite, diagnostics, GPU feature checks and WASM lint.

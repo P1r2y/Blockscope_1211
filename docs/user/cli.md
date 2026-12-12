@@ -126,8 +126,9 @@ The encoder preserves the original PNG bytes and writes a temporary file next
 to the target before replacement. Geometry may use additional temporary disk.
 Smaller bands can add I/O. Multiple views, terminal display and `--no-file`
 are incompatible. `--stream-mesh` separately controls geometry preparation.
-Entities and sign text can still require a full mesh. Use `--stream-mesh off`
-for legacy signs containing only Text2 through Text4.
+Entities and sign text can still require a full mesh. For legacy signs containing
+only Text2 through Text4, use `--stream-mesh off` in explicit CPU mode.
+The optional cost policy detects these lines when selecting CPU bands.
 
 ### Experimental DDA rendering
 

@@ -122,7 +122,8 @@ blockscope preview model.litematic -t
 带高按最终行数计算。更小的带能减少像素缓冲，也可能增加临时磁盘读写。
 该模式不能同时使用多视角、终端选项或 `--no-file`。文件完整写入后才会替换目标。
 `--stream-mesh` 单独控制网格构建。实体和告示牌文字仍可能需要完整网格。
-旧版告示牌只有 Text2 至 Text4 时，请显式使用 `--stream-mesh off`。
+旧版告示牌只有 Text2 至 Text4 时，显式 CPU 模式请使用 `--stream-mesh off`。
+可选成本策略在自动选择 CPU 分带时会识别这些文字。
 
 ### 实验性 DDA 后端
 
