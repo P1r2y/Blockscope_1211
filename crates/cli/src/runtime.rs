@@ -13,20 +13,25 @@ use blockscope_material::{
     AssetSource, EntityMaterialSet, MaterialSet, MaterialSnapshot, TextureFilter, TextureSet,
 };
 use blockscope_mesh::{
-    ColorBlockCatalog, Mesh, MeshBuildOptions, MeshLimits, MeshPage, MeshStatistics, PageProgress,
-    Rgba, build_mesh_parallel_with_options_and_progress, estimate_mesh_quads, try_stream_mesh,
+    ColorBlockCatalog, Mesh, MeshBuildOptions, MeshLimits, PageProgress, Rgba,
+    build_mesh_parallel_with_options_and_progress, estimate_mesh_quads,
 };
 #[cfg(feature = "gpu")]
 use blockscope_render::GpuRenderSession;
 use blockscope_render::{
-    BackendDecision, Background, RenderBackend, RenderError, RenderOptions, RenderOutput,
-    StreamingRenderer, TileProgress, render_mesh, render_mesh_with_progress,
-    render_mesh_with_textures, render_mesh_with_textures_and_progress, select_backend,
+    BackendDecision, Background, RenderBackend, RenderOptions, RenderOutput, TileProgress,
+    render_mesh, render_mesh_with_progress, render_mesh_with_textures,
+    render_mesh_with_textures_and_progress, select_backend,
 };
 use blockscope_scene::{Bounds, Scene};
 use blockscope_text::TextRenderer;
 use std::path::Path;
 use std::time::Instant;
+
+mod streaming;
+pub(crate) use streaming::{
+    StreamTarget, build_scene_mesh_streaming_owned, stream_target, try_scene_stream,
+};
 
 /// Upper bound for mesh and rasterizer worker threads.
 pub(crate) const MAX_THREADS: u32 = 256;
@@ -78,122 +83,6 @@ fn build_scene_mesh_with_progress(
             )
             .map_err(CliError::from)
         }
-    }
-}
-
-/// Build a streaming mesh whose chunks are handed to `sink` by value.
-pub(crate) fn build_scene_mesh_streaming_owned<F>(
-    scene: &Scene,
-    snapshot: Option<&MaterialSnapshot>,
-    limits: &MeshLimits,
-    threads: u32,
-    options: MeshBuildOptions,
-    progress: Option<PageProgress<'_>>,
-    mut sink: F,
-) -> Result<MeshStatistics, CliError>
-where
-    F: FnMut(Vec<MeshPage>),
-{
-    try_scene_stream(
-        scene,
-        snapshot,
-        limits,
-        threads,
-        options,
-        progress,
-        |pages| {
-            sink(pages);
-            Ok(())
-        },
-    )
-}
-
-pub(crate) fn try_scene_stream(
-    scene: &Scene,
-    snapshot: Option<&MaterialSnapshot>,
-    limits: &MeshLimits,
-    threads: u32,
-    options: MeshBuildOptions,
-    progress: Option<PageProgress<'_>>,
-    mut consume: impl FnMut(Vec<MeshPage>) -> Result<(), CliError>,
-) -> Result<MeshStatistics, CliError> {
-    use std::ops::ControlFlow;
-    let sink = |pages| match consume(pages) {
-        Ok(()) => ControlFlow::Continue(()),
-        Err(e) => ControlFlow::Break(e),
-    };
-    let flow = match snapshot {
-        Some(snapshot) => {
-            try_stream_mesh(scene, snapshot, limits, threads, options, progress, sink)
-                .map_err(CliError::from)
-        }
-        None => {
-            let catalog = ColorBlockCatalog::new().map_err(CliError::internal)?;
-            let states = scene
-                .regions
-                .iter()
-                .flat_map(|region| region.palette.iter().cloned());
-            let snapshot = catalog.snapshot(states);
-            try_stream_mesh(scene, &snapshot, limits, threads, options, progress, sink)
-                .map_err(CliError::from)
-        }
-    }?;
-    match flow {
-        ControlFlow::Continue(stats) => Ok(stats),
-        ControlFlow::Break(e) => Err(e),
-    }
-}
-
-/// Streaming renderer selected for a single view.
-pub(crate) enum StreamTarget<'a> {
-    Cpu(Box<StreamingRenderer<'a>>),
-    #[cfg(feature = "gpu")]
-    Gpu(Box<GpuRenderSession>),
-}
-
-impl StreamTarget<'_> {
-    pub(crate) fn is_cpu(&self) -> bool {
-        matches!(self, Self::Cpu(_))
-    }
-
-    pub(crate) fn render_pages(&mut self, pages: &[MeshPage]) -> Result<(), RenderError> {
-        match self {
-            Self::Cpu(renderer) => renderer.render_pages(pages),
-            #[cfg(feature = "gpu")]
-            Self::Gpu(renderer) => renderer.render_pages(pages),
-        }
-    }
-
-    pub(crate) fn finish(self) -> Result<RenderOutput, RenderError> {
-        match self {
-            Self::Cpu(renderer) => (*renderer).finish(),
-            #[cfg(feature = "gpu")]
-            Self::Gpu(renderer) => (*renderer).finish(),
-        }
-    }
-}
-
-pub(crate) fn stream_target<'a>(
-    backend: RenderBackend,
-    scene: &Scene,
-    options: &'a RenderOptions,
-    textures: Option<&'a TextureSet>,
-) -> Result<StreamTarget<'a>, CliError> {
-    match backend {
-        RenderBackend::Cpu => Ok(StreamTarget::Cpu(Box::new(StreamingRenderer::new(
-            scene, options, textures,
-        )?))),
-        #[cfg(feature = "gpu")]
-        RenderBackend::Gpu => Ok(StreamTarget::Gpu(Box::new(GpuRenderSession::new(
-            scene, options, textures,
-        )?))),
-        #[cfg(not(feature = "gpu"))]
-        RenderBackend::Gpu => Err(CliError::input(
-            "BACKEND_UNAVAILABLE: the GPU backend is not enabled in this build",
-        )),
-        RenderBackend::Auto => Err(CliError::input(
-            "INVALID_RENDER_OPTIONS: auto streaming is not supported",
-        )),
     }
 }
 
