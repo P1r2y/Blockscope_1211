@@ -173,6 +173,8 @@ User-facing changes are recorded here. The format follows
 
 ### Fixed
 
+- Preserve later lines on legacy signs without a Text1 field in auto, CPU and banded PNG output.
+
 - Render pillager crossbows with third-person hand transforms, saved equipment
   and handedness, including loaded arrow/firework models. Correct item display
   rotation/scale/translation order and report missing attachment item models.
