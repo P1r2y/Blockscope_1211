@@ -18,6 +18,8 @@ pub(super) struct Counts {
 }
 
 impl Ray {
+    const ROUNDOFF: f64 = 8. * f64::EPSILON;
+
     pub fn pixel(c: &Camera, o: &RenderOptions, x: u32, y: u32) -> Self {
         let dx = (f64::from(x) + 0.5 - f64::from(o.internal_width()) * 0.5) / c.scale();
         let dy = (f64::from(o.internal_height()) * 0.5 - f64::from(y) - 0.5) / c.scale();
@@ -29,11 +31,11 @@ impl Ray {
 
     // Bound roundoff in world coordinates, including cancellation at translated faces.
     fn boundary_tolerance(&self, axis: usize, t: f64) -> f64 {
-        8. * f64::EPSILON * (self.origin[axis].abs() + (t * self.dir[axis]).abs() + 1.)
+        Self::ROUNDOFF * (self.origin[axis].abs() + (t * self.dir[axis]).abs() + 1.)
     }
 
     // The camera plane passes through the scene. Negative depths are visible too.
-    fn interval(&self, grid: &Grid) -> Option<(f64, f64)> {
+    fn clip_to_grid(&mut self, grid: &Grid) -> Option<(f64, f64)> {
         let mut enter = f64::NEG_INFINITY;
         let mut exit = f64::INFINITY;
         for a in 0..3 {
@@ -45,6 +47,14 @@ impl Ray {
                 if p < low - tol || p > high + tol {
                     return None;
                 }
+            } else if d.abs() <= Self::ROUNDOFF
+                && (low..=high).contains(&p.round())
+                && (p - p.round()).abs() <= self.boundary_tolerance(a, 0.)
+            {
+                // Dividing a zero face distance by the residual cos(90°) clips
+                // half the ray. Treat that plane as parallel throughout the walk
+                // so both owners are visited. Off-plane rays retain their slope.
+                self.dir[a] = 0.;
             } else {
                 let left = (low - p) / d;
                 let right = (high - p) / d;
@@ -72,7 +82,7 @@ impl Ray {
     }
 
     pub fn walk(
-        &self,
+        mut self,
         grid: &Grid,
         skip: bool,
         mut visit: impl FnMut(Pos) -> Result<(), MeshError>,
@@ -81,7 +91,7 @@ impl Ray {
         if grid.min == grid.max {
             return Ok(counts);
         }
-        let Some((mut t, exit)) = self.interval(grid) else {
+        let Some((mut t, exit)) = self.clip_to_grid(grid) else {
             return Ok(counts);
         };
         let axial = self.dir.iter().filter(|&&v| v != 0.).count() == 1;

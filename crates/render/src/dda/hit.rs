@@ -42,12 +42,12 @@ impl Sample<'_> {
         if (0..3).map(|i| normal[i] as f64 * forward[i]).sum::<f64>() >= 0. {
             return hits;
         }
-        let projected = pos.map(|v| {
-            self.camera.project(std::array::from_fn(|i| {
-                order.0[i] as f64 * 16. + v[i] as f64
-            }))
-        });
-        self.hit_projected(order, quad, projected, normal)
+        let world =
+            pos.map(|v| std::array::from_fn(|i| f64::from(order.0[i]) * 16. + f64::from(v[i])));
+        let projected = world.map(|p| self.camera.project(p));
+        self.hit_projected(order, quad, projected, normal, |ix| {
+            crate::depth::Plane::through(&ix.map(|i| world[i]), self.camera)
+        })
     }
 
     pub(super) fn hit_projected(
@@ -56,6 +56,7 @@ impl Sample<'_> {
         quad: &Quad,
         projected: [[f64; 3]; 4],
         normal: [f32; 3],
+        plane_for: impl Fn([usize; 3]) -> Option<crate::depth::Plane>,
     ) -> [Option<Hit>; 2] {
         let mut hits = [None; 2];
         let [x, y] = self.xy;
@@ -71,7 +72,10 @@ impl Sample<'_> {
             }
             let inv = 1. / area;
             let w = e.map(|v| v * inv);
-            let depth = w[0] * a[2] + w[1] * b[2] + w[2] * c[2];
+            let depth = plane_for(ix).map_or_else(
+                || w[0] * a[2] + w[1] * b[2] + w[2] * c[2],
+                |plane| plane.depth(self.camera, self.xy),
+            );
             let shade = if quad.shade {
                 self.options.lighting.face_shade(normal)
             } else {

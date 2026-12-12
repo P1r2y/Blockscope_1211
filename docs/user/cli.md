@@ -124,8 +124,9 @@ The encoder preserves the original PNG bytes and writes a temporary file next
 to the target before replacement. Geometry may use additional temporary disk.
 Smaller bands can add I/O. Multiple views, terminal display and `--no-file`
 are incompatible. `--stream-mesh` separately controls geometry preparation.
-Entities and sign text can still require a full mesh. Use `--stream-mesh off`
-for legacy signs containing only Text2 through Text4.
+The renderer selects the full mesh for retained entities and sign text,
+including legacy signs with only Text2, Text3 or Text4. CPU bands preserve
+these glyphs. The service rejects forced streaming when it would omit text.
 
 ### Experimental DDA rendering
 
@@ -157,8 +158,14 @@ fails with `BACKEND_UNAVAILABLE` instead. GPU output is visually close to the
 CPU reference but is not byte-exact across drivers, so golden PNGs and
 determinism guarantees remain on `cpu`.
 
-`--precision fast` only affects CPU projection. The default `exact` path is
-unchanged. Fast stores screen points as f32, which shrinks the projected table
+The default `--precision exact` projects translucent faces in f64 when their
+compact local coordinates round-trip without loss. This preserves coverage
+near pixel centers. Other faces retain compact screen coordinates. CPU and
+DDA use the same depth for coincident axis-aligned faces. Overlapping
+transparent layers may still differ in color due to ordering or blending.
+
+`--precision fast` only affects CPU projection. It stores screen points
+as f32, which shrinks the projected table
 and speeds up projection and tile reads, but can change edge coverage and
 nearest-neighbor texture sampling on a small fraction of pixels. Use it for
 previews or throughput, not for byte-for-byte comparisons. The GPU backend
